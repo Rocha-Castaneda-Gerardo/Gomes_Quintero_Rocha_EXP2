@@ -1,115 +1,183 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
+using Juegoteca.Biblioteca.Gestores;
 using Juegoteca.Biblioteca.Modelos;
 using Juegoteca.Biblioteca.Servicios;
 
-var servicio = new ServicioVideojuegos();
-servicio.CargarCatalogoInicial();
+var gestor = new GestorVideojuegos();
+var exportador = new ExportadorTxt();
+var servicio = new ServicioVideojuegos(gestor, exportador);
 
-Console.WriteLine("=== SISTEMA DE GESTIÓN DE VIDEOJUEGOS ===");
-Console.Write("Nombre del jugador: ");
-string? nombre = Console.ReadLine();
-var usuario = servicio.RegistrarUsuario(string.IsNullOrWhiteSpace(nombre) ? "Jugador 1" : nombre);
+gestor.AgregarJuego(new Videojuego("Celeste", "Maddy Makes Games", 8));
+gestor.AgregarJuego(new Videojuego("Hollow Knight", "Team Cherry", 40));
+gestor.AgregarJuego(new Videojuego("Minecraft", "Mojang", 100));
+gestor.AgregarJuego(new Videojuego("Tetris", "Pajitnov", 5));
+gestor.AgregarJuego(new Videojuego("Portal 2", "Valve", 10));
+gestor.AgregarJuego(new Videojuego("Stardew Valley", "ConcernedApe", 60));
+gestor.AgregarJuego(new Videojuego("Hades", "Supergiant", 25));
+gestor.AgregarJuego(new Videojuego("Zelda: BOTW", "Nintendo", 120));
 
-const string colInicial = "Favoritos";
-servicio.CrearColeccion(colInicial);
-var cat = servicio.ObtenerCatalogo();
-if (cat.Count >= 2)
+Console.WriteLine("Bienvenido al Sistema de Gestión de Videojuegos\n");
+Console.WriteLine("REGISTRO DE USUARIO");
+
+Usuario? usuario = null;
+while (usuario == null)
 {
-    servicio.AgregarJuegoAColeccion(colInicial, cat[0]);
-    servicio.AgregarJuegoAColeccion(colInicial, cat[1]);
+    Console.Write("Ingrese su nombre de usuario: ");
+    try
+    {
+        usuario = servicio.RegistrarUsuario(Console.ReadLine() ?? "");
+        Console.WriteLine($"Usuario '{usuario.Nombre}' registrado. ¡Bienvenido/a, {usuario.Nombre}!");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error: {ex.Message}");
+    }
 }
-Console.WriteLine($"Bienvenido {usuario.Nombre}. Colección '{colInicial}' creada con 2 juegos.");
+
+string coleccionActual = "";
+while (string.IsNullOrWhiteSpace(coleccionActual))
+{
+    Console.Write("Nombre de su primera colección: ");
+    string entrada = (Console.ReadLine() ?? "").Trim();
+    try
+    {
+        usuario.CrearColeccion(entrada);
+        coleccionActual = entrada;
+        Console.WriteLine($"Colección '{coleccionActual}' creada exitosamente.");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error: {ex.Message}");
+    }
+}
 
 bool salir = false;
 while (!salir)
 {
-    Console.WriteLine("\n1. Ver catálogo disponible");
-    Console.WriteLine("2. Agregar videojuego al catálogo");
-    Console.WriteLine("3. Crear nueva colección");
-    Console.WriteLine("4. Agregar juego del catálogo a una colección");
-    Console.WriteLine("5. Ver colecciones del jugador");
-    Console.WriteLine("6. Buscar videojuego por título");
-    Console.WriteLine("7. Ordenar catálogo por horas de juego");
-    Console.WriteLine("8. Exportar colecciones a .txt");
-    Console.WriteLine("0. Salir");
-    Console.Write("Opción: ");
+    int cantidadActual = usuario.ObtenerColeccion(coleccionActual).Count;
+    Console.WriteLine("\nMENÚ PRINCIPAL");
+    Console.WriteLine($"Colección actual: '{coleccionActual}' ({cantidadActual} juegos)");
+    Console.WriteLine("1. Mostrar juegos disponibles");
+    Console.WriteLine("2. Ordenar colección (QuickSort o MergeSort)");
+    Console.WriteLine("3. Búsqueda binaria en catálogo");
+    Console.WriteLine("4. Crear nueva colección");
+    Console.WriteLine("5. Cambiar de colección actual");
+    Console.WriteLine("6. Ver mis colecciones");
+    Console.WriteLine("7. Exportar mis colecciones a .txt");
+    Console.WriteLine("8. Salir");
+    Console.Write("Seleccione una opción: ");
+
+    if (!int.TryParse(Console.ReadLine(), out int opcion))
+    {
+        Console.WriteLine("Opción inválida. Ingrese un número del 1 al 8.");
+        continue;
+    }
 
     try
     {
-        switch (Console.ReadLine())
+        switch (opcion)
         {
-            case "1":
-                Mostrar(servicio.ObtenerCatalogo(), "CATÁLOGO");
-                break;
-            case "2":
-                Console.Write("Título: "); string t = Console.ReadLine() ?? "";
-                Console.Write("Estudio: "); string e = Console.ReadLine() ?? "";
-                Console.Write("Horas: ");
-                if (int.TryParse(Console.ReadLine(), out int h) && h >= 0)
+            case 1:
+                Console.WriteLine("\n--- Catálogo disponible ---");
+                for (int i = 0; i < gestor.JuegosDisponibles.Count; i++)
+                    Console.WriteLine($"{i + 1}. {gestor.JuegosDisponibles[i]}");
+
+                Console.Write($"Seleccione el número de juego para agregar a '{coleccionActual}' (0 para volver): ");
+                if (int.TryParse(Console.ReadLine(), out int sel) && sel >= 1 && sel <= gestor.JuegosDisponibles.Count)
                 {
-                    servicio.AgregarJuegoAlCatalogo(t, e, h);
-                    Console.WriteLine("Juego agregado.");
+                    var elegido = gestor.JuegosDisponibles[sel - 1];
+                    usuario.AgregarJuegoAColeccion(coleccionActual, elegido);
+                    Console.WriteLine($"'{elegido.Titulo}' agregado a '{coleccionActual}'.");
                 }
-                else Console.WriteLine("Horas inválidas.");
                 break;
-            case "3":
-                Console.Write("Nombre de colección: ");
-                servicio.CrearColeccion(Console.ReadLine() ?? "");
-                Console.WriteLine("Colección creada.");
+
+            case 2:
+                Console.Write("Elija algoritmo (1 = QuickSort, 2 = MergeSort): ");
+                string? algOpcion = Console.ReadLine();
+                string algoritmo = algOpcion == "2" ? "merge" : "quick";
+
+                int totalHoras = servicio.OrdenarColeccionYCalcularHoras(usuario, coleccionActual, algoritmo);
+                Console.WriteLine($"\nColección '{coleccionActual}' ordenada ({algoritmo}):");
+                foreach (var j in usuario.ObtenerColeccion(coleccionActual))
+                    Console.WriteLine($"  - {j}");
+                Console.WriteLine($"Total de horas de juego en '{coleccionActual}': {totalHoras} h");
                 break;
-            case "4":
-                var juegos = servicio.ObtenerCatalogo();
-                Mostrar(juegos, "ELIGE UN JUEGO");
-                Console.Write("Número: ");
-                if (int.TryParse(Console.ReadLine(), out int idx) && idx >= 1 && idx <= juegos.Count)
+
+            case 3:
+                Console.Write("Ingrese el título a buscar: ");
+                string titulo = Console.ReadLine() ?? "";
+                int indiceBin = gestor.BusquedaBinaria(titulo);
+
+                if (indiceBin >= 0)
                 {
-                    Console.Write("Colección destino: ");
-                    servicio.AgregarJuegoAColeccion(Console.ReadLine() ?? "", juegos[idx - 1]);
-                    Console.WriteLine("Agregado a la colección.");
+                    var coincidencias = gestor.BuscarPorTitulo(titulo);
+                    Console.WriteLine($"Coincidencias encontradas (índice binario: {indiceBin}):");
+                    for (int i = 0; i < coincidencias.Count; i++)
+                        Console.WriteLine($"{i + 1}. {coincidencias[i]}");
+
+                    Console.Write("Ingrese el índice del juego para agregar a la colección actual (0 para cancelar): ");
+                    if (int.TryParse(Console.ReadLine(), out int idx) && idx >= 1 && idx <= coincidencias.Count)
+                    {
+                        usuario.AgregarJuegoAColeccion(coleccionActual, coincidencias[idx - 1]);
+                        Console.WriteLine($"'{coincidencias[idx - 1].Titulo}' agregado a '{coleccionActual}'.");
+                    }
                 }
-                else Console.WriteLine("Número inválido.");
+                else
+                {
+                    Console.WriteLine("No se encontraron coincidencias en el catálogo.");
+                }
                 break;
-            case "5":
-                Console.WriteLine($"Total de juegos: {usuario.ContarJuegos()}");
+
+            case 4:
+                Console.Write("Nombre de la nueva colección: ");
+                string nuevaCol = (Console.ReadLine() ?? "").Trim();
+                usuario.CrearColeccion(nuevaCol);
+                Console.WriteLine($"Colección '{nuevaCol}' creada exitosamente.");
+                break;
+
+            case 5:
+                Console.WriteLine("\nTus colecciones:");
+                foreach (var clave in usuario.Colecciones.Keys)
+                    Console.WriteLine($"  - {clave} ({usuario.Colecciones[clave].Count} juegos)");
+
+                Console.Write("Nombre de la colección a seleccionar: ");
+                string destino = (Console.ReadLine() ?? "").Trim();
+                if (usuario.Colecciones.ContainsKey(destino))
+                {
+                    coleccionActual = destino;
+                    Console.WriteLine($"Colección actual cambiada a '{coleccionActual}'.");
+                }
+                else
+                {
+                    Console.WriteLine($"La colección '{destino}' no existe.");
+                }
+                break;
+
+            case 6:
                 usuario.MostrarColecciones();
                 break;
-            case "6":
-                Console.Write("Título a buscar: ");
-                string q = Console.ReadLine() ?? "";
-                Mostrar(servicio.BuscarPorTitulo(q), "RESULTADOS");
-                int bin = servicio.BuscarBinarioPorTitulo(q);
-                if (bin >= 0) Console.WriteLine($"Índice binario exacto: {bin}");
-                break;
-            case "7":
-                Console.Write("Algoritmo (1 = QuickSort, 2 = MergeSort): ");
-                var ord = Console.ReadLine() == "2"
-                    ? servicio.ObtenerCatalogoOrdenadoMergeSort()
-                    : servicio.ObtenerCatalogoOrdenadoQuickSort();
-                Mostrar(ord, "CATÁLOGO ORDENADO");
-                break;
-            case "8":
-                Console.Write("Archivo (Enter para 'colecciones.txt'): ");
+
+            case 7:
+                Console.Write("Ruta o nombre del archivo (Enter para 'colecciones.txt'): ");
                 string? ruta = Console.ReadLine();
                 if (string.IsNullOrWhiteSpace(ruta)) ruta = "colecciones.txt";
-                servicio.ExportarColeccionesATxt(ruta);
-                Console.WriteLine($"Exportado en: {Path.GetFullPath(ruta)}");
+                servicio.ExportarColecciones(usuario, ruta);
+                Console.WriteLine($"Colecciones exportadas en: {Path.GetFullPath(ruta)}");
                 break;
-            case "0":
+
+            case 8:
                 salir = true;
+                Console.WriteLine("¡Hasta pronto!");
                 break;
+
             default:
-                Console.WriteLine("Opción inválida.");
+                Console.WriteLine("Opción no válida. Elija del 1 al 8.");
                 break;
         }
     }
-    catch (Exception ex) { Console.WriteLine($"Error: {ex.Message}"); }
-}
-
-static void Mostrar(List<Videojuego> lista, string titulo)
-{
-    Console.WriteLine($"--- {titulo} ---");
-    if (lista.Count == 0) { Console.WriteLine("Sin resultados."); return; }
-    for (int i = 0; i < lista.Count; i++) Console.WriteLine($"{i + 1}. {lista[i]}");
+    catch (Exception ex)
+    {
+        Console.WriteLine($"Error: {ex.Message}");
+    }
 }
