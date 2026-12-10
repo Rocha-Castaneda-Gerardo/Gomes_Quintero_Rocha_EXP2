@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Juegoteca.Biblioteca.Gestores;
 using Juegoteca.Biblioteca.Interfaces;
 using Juegoteca.Biblioteca.Modelos;
 
@@ -10,80 +9,91 @@ namespace Juegoteca.Biblioteca.Servicios
     {
         public IGestorVideojuegos Gestor { get; }
         public IExportador Exportador { get; }
-        public Usuario? UsuarioActual { get; private set; }
-
-        public ServicioVideojuegos() : this(new GestorVideojuegos(), new ExportadorTxt()) { }
+        public List<Usuario> Usuarios { get; }
 
         public ServicioVideojuegos(IGestorVideojuegos gestor, IExportador exportador)
         {
             Gestor = gestor ?? throw new ArgumentNullException(nameof(gestor));
             Exportador = exportador ?? throw new ArgumentNullException(nameof(exportador));
+            Usuarios = new List<Usuario>();
         }
 
         public Usuario RegistrarUsuario(string nombre)
         {
-            if (string.IsNullOrWhiteSpace(nombre))
-                throw new ArgumentException("El nombre del jugador no puede estar vacío.", nameof(nombre));
-            UsuarioActual = new Usuario(nombre.Trim());
-            return UsuarioActual;
+            var usuario = new Usuario(nombre);
+            Usuarios.Add(usuario);
+            return usuario;
         }
 
-        public void CargarCatalogoInicial()
+        public Usuario? BuscarUsuario(string nombre)
         {
-            if (Gestor.JuegosDisponibles.Count > 0) return;
-            Gestor.AgregarJuego(new Videojuego("The Legend of Zelda: Breath of the Wild", "Nintendo", 120));
-            Gestor.AgregarJuego(new Videojuego("Hollow Knight", "Team Cherry", 45));
-            Gestor.AgregarJuego(new Videojuego("Elden Ring", "FromSoftware", 150));
-            Gestor.AgregarJuego(new Videojuego("Celeste", "Maddy Makes Games", 20));
-            Gestor.AgregarJuego(new Videojuego("Red Dead Redemption 2", "Rockstar Games", 95));
+            if (string.IsNullOrWhiteSpace(nombre)) return null;
+            return Usuarios.Find(u => u.Nombre.Equals(nombre, StringComparison.OrdinalIgnoreCase));
         }
 
-        public void AgregarJuegoAlCatalogo(string titulo, string estudio, int horasJuego) =>
-            Gestor.AgregarJuego(new Videojuego(titulo, estudio, horasJuego));
-
-        public List<Videojuego> ObtenerCatalogo() => Gestor.JuegosDisponibles;
-
-        public void CrearColeccion(string nombreColeccion)
+        public bool EliminarUsuario(string nombre)
         {
-            ValidarUsuario();
-            UsuarioActual!.CrearColeccion(nombreColeccion);
+            var usuario = BuscarUsuario(nombre);
+            if (usuario == null) return false;
+            return Usuarios.Remove(usuario);
         }
 
-        public void AgregarJuegoAColeccion(string nombreColeccion, Videojuego juego)
+        public int ContarUsuarios()
         {
-            ValidarUsuario();
-            UsuarioActual!.AgregarJuegoAColeccion(nombreColeccion, juego);
+            return Usuarios.Count;
         }
 
-        public List<Videojuego> ObtenerColeccion(string nombreColeccion)
+        public void OrdenarCatalogo(string algoritmo)
         {
-            ValidarUsuario();
-            return UsuarioActual!.ObtenerColeccion(nombreColeccion);
+            if (string.Equals(algoritmo, "quick", StringComparison.OrdinalIgnoreCase))
+            {
+                Gestor.QuickSort(Gestor.JuegosDisponibles);
+                Console.WriteLine("Catálogo ordenado correctamente con QuickSort.");
+            }
+            else if (string.Equals(algoritmo, "merge", StringComparison.OrdinalIgnoreCase))
+            {
+                var ordenada = Gestor.MergeSort(Gestor.JuegosDisponibles);
+                Gestor.JuegosDisponibles.Clear();
+                Gestor.JuegosDisponibles.AddRange(ordenada);
+                Console.WriteLine("Catálogo ordenado correctamente con MergeSort.");
+            }
+            else
+            {
+                throw new ArgumentException($"Algoritmo '{algoritmo}' no reconocido. Use 'quick' o 'merge'.", nameof(algoritmo));
+            }
         }
 
-        public List<Videojuego> BuscarPorTitulo(string texto) => Gestor.BuscarPorTitulo(texto);
-        public int BuscarBinarioPorTitulo(string titulo) => Gestor.BusquedaBinaria(titulo);
-
-        public List<Videojuego> ObtenerCatalogoOrdenadoQuickSort()
+        public int OrdenarColeccionYCalcularHoras(Usuario usuario, string nombreColeccion, string algoritmo = "quick")
         {
-            var copia = new List<Videojuego>(Gestor.JuegosDisponibles);
-            Gestor.QuickSort(copia);
-            return copia;
+            if (usuario == null) throw new ArgumentNullException(nameof(usuario));
+
+            var coleccion = usuario.ObtenerColeccion(nombreColeccion);
+
+            if (string.Equals(algoritmo, "quick", StringComparison.OrdinalIgnoreCase))
+            {
+                Gestor.QuickSort(coleccion);
+            }
+            else if (string.Equals(algoritmo, "merge", StringComparison.OrdinalIgnoreCase))
+            {
+                var ordenada = Gestor.MergeSort(coleccion);
+                coleccion.Clear();
+                coleccion.AddRange(ordenada);
+            }
+            else
+            {
+                throw new ArgumentException($"Algoritmo '{algoritmo}' no reconocido.", nameof(algoritmo));
+            }
+
+            int totalHoras = 0;
+            foreach (var juego in coleccion)
+                totalHoras += juego.HorasJuego;
+
+            return totalHoras;
         }
 
-        public List<Videojuego> ObtenerCatalogoOrdenadoMergeSort() =>
-            Gestor.MergeSort(new List<Videojuego>(Gestor.JuegosDisponibles));
-
-        public void ExportarColeccionesATxt(string rutaArchivo)
+        public void ExportarColecciones(Usuario usuario, string ruta)
         {
-            ValidarUsuario();
-            Exportador.ExportarATxt(UsuarioActual!, rutaArchivo);
-        }
-
-        private void ValidarUsuario()
-        {
-            if (UsuarioActual == null)
-                throw new InvalidOperationException("Primero debes registrar un jugador.");
+            Exportador.ExportarATxt(usuario, ruta);
         }
     }
 }

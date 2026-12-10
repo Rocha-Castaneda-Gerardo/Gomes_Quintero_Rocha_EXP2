@@ -6,16 +6,12 @@ namespace Juegoteca.Biblioteca.Modelos
     public class Usuario
     {
         public string Nombre { get; set; }
-
-        // Diccionario para almacenar las colecciones de juegos
         public Dictionary<string, List<Videojuego>> Colecciones { get; set; }
 
         public Usuario(string nombre)
         {
             if (string.IsNullOrWhiteSpace(nombre))
-            {
                 throw new ArgumentException("El nombre del usuario no puede estar vacío.");
-            }
 
             Nombre = nombre;
             Colecciones = new Dictionary<string, List<Videojuego>>(StringComparer.OrdinalIgnoreCase);
@@ -23,10 +19,11 @@ namespace Juegoteca.Biblioteca.Modelos
 
         public void CrearColeccion(string nombreColeccion)
         {
+            if (string.IsNullOrWhiteSpace(nombreColeccion))
+                throw new ArgumentException("El nombre de la colección no puede estar vacío.");
+
             if (Colecciones.ContainsKey(nombreColeccion))
-            {
                 throw new InvalidOperationException($"La colección '{nombreColeccion}' ya existe.");
-            }
 
             Colecciones[nombreColeccion] = new List<Videojuego>();
         }
@@ -34,40 +31,28 @@ namespace Juegoteca.Biblioteca.Modelos
         public void AgregarJuegoAColeccion(string nombreColeccion, Videojuego juego)
         {
             if (!Colecciones.ContainsKey(nombreColeccion))
-            {
                 throw new KeyNotFoundException($"No se encontró la colección '{nombreColeccion}'.");
-            }
 
             if (juego == null)
-            {
                 throw new ArgumentNullException(nameof(juego), "El juego no puede ser nulo.");
-            }
 
             var coleccion = Colecciones[nombreColeccion];
-
-            // Evitar agregar el mismo juego dos veces a la misma colección
-            if (!coleccion.Contains(juego))
+            if (!coleccion.Contains(juego) &&
+                !coleccion.Exists(j => j.Titulo.Equals(juego.Titulo, StringComparison.OrdinalIgnoreCase)))
             {
                 coleccion.Add(juego);
             }
         }
 
-        public void EliminarColeccion(string nombreColeccion)
+        public bool EliminarColeccion(string nombreColeccion)
         {
-            if (!Colecciones.ContainsKey(nombreColeccion))
-            {
-                throw new KeyNotFoundException($"No se puede eliminar porque la colección '{nombreColeccion}' no existe.");
-            }
-
-            Colecciones.Remove(nombreColeccion);
+            return Colecciones.Remove(nombreColeccion);
         }
 
         public List<Videojuego> ObtenerColeccion(string nombreColeccion)
         {
             if (Colecciones.TryGetValue(nombreColeccion, out var coleccion))
-            {
                 return coleccion;
-            }
 
             throw new KeyNotFoundException($"No se encontró la colección '{nombreColeccion}'.");
         }
@@ -76,9 +61,7 @@ namespace Juegoteca.Biblioteca.Modelos
         {
             int total = 0;
             foreach (var coleccion in Colecciones.Values)
-            {
                 total += coleccion.Count;
-            }
             return total;
         }
 
@@ -95,9 +78,7 @@ namespace Juegoteca.Biblioteca.Modelos
             {
                 Console.WriteLine($"Colección: {kvp.Key} ({kvp.Value.Count} juegos)");
                 foreach (var juego in kvp.Value)
-                {
-                    Console.WriteLine($"  - {juego.ToString()}");
-                }
+                    Console.WriteLine($"  - {juego}");
             }
             Console.WriteLine("---------------------------------\n");
         }

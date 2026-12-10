@@ -10,14 +10,9 @@ namespace Juegoteca.Tests
         [Fact]
         public void Constructor_NombreValido_InicializaDiccionarioVacio()
         {
-            // Arrange
-            string nombre = "Gerardo";
+            var usuario = new Usuario("Gerardo");
 
-            // Act
-            Usuario usuario = new Usuario(nombre);
-
-            // Assert
-            Assert.Equal(nombre, usuario.Nombre);
+            Assert.Equal("Gerardo", usuario.Nombre);
             Assert.NotNull(usuario.Colecciones);
             Assert.Empty(usuario.Colecciones);
         }
@@ -28,86 +23,93 @@ namespace Juegoteca.Tests
         [InlineData(null)]
         public void Constructor_NombreInvalido_LanzaArgumentException(string? nombreInvalido)
         {
-            // Arrange, Act & Assert
-            Assert.Throws<ArgumentException>(() => new Usuario(nombreInvalido));
+            Assert.Throws<ArgumentException>(() => new Usuario(nombreInvalido!));
         }
 
         [Fact]
-        public void CrearColeccion_ColeccionNueva_AgregaAlDiccionario()
+        public void CrearColeccion_ColeccionNueva_AgregaAlDiccionarioConListaVacia()
         {
-            // Arrange
-            Usuario usuario = new Usuario("Fernando");
-            string nombreColeccion = "Favoritos";
+            var usuario = new Usuario("Fernando");
+            usuario.CrearColeccion("Favoritos");
 
-            // Act
-            usuario.CrearColeccion(nombreColeccion);
-
-            // Assert
-            Assert.True(usuario.Colecciones.ContainsKey(nombreColeccion));
+            Assert.True(usuario.Colecciones.ContainsKey("Favoritos"));
+            Assert.Empty(usuario.Colecciones["Favoritos"]);
         }
 
         [Fact]
         public void CrearColeccion_ColeccionDuplicada_LanzaInvalidOperationException()
         {
-            // Arrange
-            Usuario usuario = new Usuario("Sebastián");
-            string nombreColeccion = "Pendientes";
-            usuario.CrearColeccion(nombreColeccion);
+            var usuario = new Usuario("Sebastián");
+            usuario.CrearColeccion("Pendientes");
 
-            // Act & Assert
-            Assert.Throws<InvalidOperationException>(() => usuario.CrearColeccion(nombreColeccion));
+            Assert.Throws<InvalidOperationException>(() => usuario.CrearColeccion("Pendientes"));
         }
 
         [Fact]
-        public void AgregarJuegoAColeccion_ColeccionExistente_AgregaJuego()
+        public void AgregarJuegoAColeccion_MismoJuegoDosVeces_SeAgregaUnaSolaVez()
         {
-            // Arrange
-            Usuario usuario = new Usuario("Gerardo");
-            string nombreColeccion = "Completados";
-            usuario.CrearColeccion(nombreColeccion);
-            Videojuego juego = new Videojuego("Hollow Knight", "Team Cherry", 40);
+            var usuario = new Usuario("Gerardo");
+            usuario.CrearColeccion("Completados");
+            var juego = new Videojuego("Hollow Knight", "Team Cherry", 40);
 
-            // Act
-            usuario.AgregarJuegoAColeccion(nombreColeccion, juego);
+            usuario.AgregarJuegoAColeccion("Completados", juego);
+            usuario.AgregarJuegoAColeccion("Completados", juego);
 
-            // Assert
-            var coleccionRecuperada = usuario.ObtenerColeccion(nombreColeccion);
-            Assert.Single(coleccionRecuperada);
-            Assert.Contains(juego, coleccionRecuperada);
+            var coleccion = usuario.ObtenerColeccion("Completados");
+            Assert.Single(coleccion);
+            Assert.Contains(juego, coleccion);
         }
 
         [Fact]
         public void AgregarJuegoAColeccion_ColeccionNoExiste_LanzaKeyNotFoundException()
         {
-            // Arrange
-            Usuario usuario = new Usuario("Fernando");
-            Videojuego juego = new Videojuego("Doom", "id Software", 15);
+            var usuario = new Usuario("Fernando");
+            var juego = new Videojuego("Doom", "id Software", 15);
 
-            // Act & Assert
             Assert.Throws<KeyNotFoundException>(() => usuario.AgregarJuegoAColeccion("Inexistente", juego));
         }
 
         [Fact]
-        public void ContarJuegos_MultiplesColecciones_RetornaTotalCorrecto()
+        public void ContarJuegos_DosColeccionesYUsuarioSinColecciones_RetornaTotalCorrecto()
         {
-            // Arrange
-            Usuario usuario = new Usuario("Sebastián");
+            var usuarioVacio = new Usuario("Ana");
+            Assert.Equal(0, usuarioVacio.ContarJuegos());
+
+            var usuario = new Usuario("Sebastián");
             usuario.CrearColeccion("RPG");
             usuario.CrearColeccion("Accion");
+            usuario.AgregarJuegoAColeccion("RPG", new Videojuego("Hades", "Supergiant", 25));
+            usuario.AgregarJuegoAColeccion("Accion", new Videojuego("Celeste", "Maddy Makes Games", 8));
 
-            Videojuego juego1 = new Videojuego("The Witcher 3", "CD Projekt", 100);
-            Videojuego juego2 = new Videojuego("Elden Ring", "FromSoftware", 80);
-            Videojuego juego3 = new Videojuego("Devil May Cry 5", "Capcom", 20);
+            Assert.Equal(2, usuario.ContarJuegos());
+        }
 
-            usuario.AgregarJuegoAColeccion("RPG", juego1);
-            usuario.AgregarJuegoAColeccion("RPG", juego2);
-            usuario.AgregarJuegoAColeccion("Accion", juego3);
+        [Fact]
+        public void ObtenerYEliminarColeccion_ExistenteYRepetido_RetornaEsperado()
+        {
+            var usuario = new Usuario("Ana");
+            usuario.CrearColeccion("Pendientes");
+            var juego = new Videojuego("Celeste", "Maddy Makes Games", 8);
+            usuario.AgregarJuegoAColeccion("Pendientes", juego);
 
-            // Act
-            int total = usuario.ContarJuegos();
+            var lista = usuario.ObtenerColeccion("Pendientes");
+            Assert.Single(lista);
+            Assert.Contains(juego, lista);
 
-            // Assert
-            Assert.Equal(3, total);
+            Assert.True(usuario.EliminarColeccion("Pendientes"));
+            Assert.False(usuario.EliminarColeccion("Pendientes"));
+        }
+
+        [Fact]
+        public void Colecciones_DosUsuariosDistintos_SonIndependientes()
+        {
+            var u1 = new Usuario("Ana");
+            var u2 = new Usuario("Luis");
+
+            u1.CrearColeccion("Favoritos");
+
+            Assert.True(u1.Colecciones.ContainsKey("Favoritos"));
+            Assert.False(u2.Colecciones.ContainsKey("Favoritos"));
         }
     }
 }
