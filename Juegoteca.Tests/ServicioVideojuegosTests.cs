@@ -1,63 +1,117 @@
 using System;
+using Xunit;
 using Juegoteca.Biblioteca.Gestores;
-using Juegoteca.Biblioteca.Interfaces;
 using Juegoteca.Biblioteca.Modelos;
 using Juegoteca.Biblioteca.Servicios;
-using Xunit;
+using Juegoteca.Tests.Datos;
 
 namespace Juegoteca.Tests
 {
     public class ServicioVideojuegosTests
     {
-        private class ExportadorFalso : IExportador
+        private readonly GestorVideojuegos _gestor;
+        private readonly ExportadorPrueba _exportador;
+        private readonly ServicioVideojuegos _servicio;
+
+        public ServicioVideojuegosTests()
         {
-            public bool FueLlamado { get; private set; }
-            public string RutaRecibida { get; private set; } = string.Empty;
-            public void ExportarATxt(Usuario usuario, string rutaArchivo)
-            {
-                FueLlamado = true;
-                RutaRecibida = rutaArchivo;
-            }
+            _gestor = DatosPrueba.GestorPoblado();
+            _exportador = new ExportadorPrueba();
+            _servicio = new ServicioVideojuegos(_gestor, _exportador);
         }
 
         [Fact]
-        public void RegistrarUsuario_NombreValido_AsignaUsuarioActual()
+        public void Constructor_DependenciasValidas_AsignaPropiedadesYListaVacia()
         {
-            var servicio = new ServicioVideojuegos();
-            var usuario = servicio.RegistrarUsuario("Fernando");
-            Assert.NotNull(servicio.UsuarioActual);
-            Assert.Equal("Fernando", usuario.Nombre);
+            Assert.Same(_gestor, _servicio.Gestor);
+            Assert.Same(_exportador, _servicio.Exportador);
+            Assert.NotNull(_servicio.Usuarios);
+            Assert.Empty(_servicio.Usuarios);
         }
 
         [Fact]
-        public void CargarCatalogoYAgregarAColeccion_FlujoCompleto_Funciona()
+        public void Constructor_DependenciaNula_LanzaArgumentNullException()
         {
-            var servicio = new ServicioVideojuegos();
-            servicio.RegistrarUsuario("Fernando");
-            servicio.CargarCatalogoInicial();
-            servicio.CrearColeccion("RPGs");
-            var juego = servicio.ObtenerCatalogo()[0];
-            servicio.AgregarJuegoAColeccion("RPGs", juego);
-            Assert.Single(servicio.ObtenerColeccion("RPGs"));
+            Assert.Throws<ArgumentNullException>(() => new ServicioVideojuegos(null!, _exportador));
+            Assert.Throws<ArgumentNullException>(() => new ServicioVideojuegos(_gestor, null!));
         }
 
         [Fact]
-        public void ExportarColeccionesATxt_ConUsuario_InvocaExportador()
+        public void RegistrarUsuario_NombreValido_AgregaUsuarioYActualizaConteo()
         {
-            var mock = new ExportadorFalso();
-            var servicio = new ServicioVideojuegos(new GestorVideojuegos(), mock);
-            servicio.RegistrarUsuario("Fernando");
-            servicio.CrearColeccion("Favoritos");
-            servicio.ExportarColeccionesATxt("salida.txt");
-            Assert.True(mock.FueLlamado);
-            Assert.Equal("salida.txt", mock.RutaRecibida);
+            Assert.Equal(0, _servicio.ContarUsuarios());
+
+            var usuario = _servicio.RegistrarUsuario("Ana");
+
+            Assert.Equal("Ana", usuario.Nombre);
+            Assert.Contains(usuario, _servicio.Usuarios);
+            Assert.Equal(1, _servicio.ContarUsuarios());
         }
 
         [Fact]
-        public void CrearColeccion_SinUsuario_LanzaExcepcion()
+        public void BuscarUsuario_ExistenteIgnorandoMayusculasYNoRegistrado_RetornaEsperado()
         {
-            var servicio = new ServicioVideojuegos();
-            Assert.Throws<InvalidOperationException>(() => servicio.CrearColeccion("Favoritos"));
+            _servicio.RegistrarUsuario("Ana");
+
+            var encontrado = _servicio.BuscarUsuario("ANA");
+            var noEncontrado = _servicio.BuscarUsuario("Desconocido");
+
+            Assert.NotNull(encontrado);
+            Assert.Equal("Ana", encontrado!.Nombre);
+            Assert.Null(noEncontrado);
+        }
+
+        [Fact]
+        public void EliminarUsuario_ExistenteYNoExistente_RetornaResultadoYActualizaConteo()
+        {
+            _servicio.RegistrarUsuario("Ana");
+
+            Assert.True(_servicio.EliminarUsuario("Ana"));
+            Assert.Equal(0, _servicio.ContarUsuarios());
+            Assert.False(_servicio.EliminarUsuario("Ana"));
+        }
+
+        [Theory]
+        [InlineData("quick")]
+        [InlineData("merge")]
+        public void OrdenarCatalogo_AlgoritmoValido_DejaTetrisPrimero(string algoritmo)
+        {
+            _servicio.OrdenarCatalogo(algoritmo);
+
+            Assert.Equal("Tetris", _servicio.Gestor.JuegosDisponibles[0].Titulo);
+        }
+
+        [Fact]
+        public void OrdenarCatalogo_AlgoritmoDesconocido_LanzaArgumentException()
+        {
+            Assert.Throws<ArgumentException>(() => _servicio.OrdenarCatalogo("burbuja"));
+        }
+
+        [Fact]
+        public void OrdenarColeccionYCalcularHoras_DosJuegos_OrdenaYRetornaSumaCorrecta()
+        {
+            var usuario = _servicio.RegistrarUsuario("Ana");
+            usuario.CrearColeccion("Favoritos");
+            usuario.AgregarJuegoAColeccion("Favoritos", new Videojuego("Hades", "Supergiant", 25));
+            usuario.AgregarJuegoAColeccion("Favoritos", new Videojuego("Celeste", "Maddy Makes Games", 8));
+
+            int totalHoras = _servicio.OrdenarColeccionYCalcularHoras(usuario, "Favoritos");
+
+            Assert.Equal(33, totalHoras);
+            Assert.Equal("Celeste", usuario.ObtenerColeccion("Favoritos")[0].Titulo);
+        }
+
+        [Fact]
+        public void ExportarColecciones_ConExportadorPrueba_LlamaExportarATxtUnaVez()
+        {
+            var usuario = DatosPrueba.UsuarioConColecciones();
+            string ruta = "mis_colecciones.txt";
+
+            _servicio.ExportarColecciones(usuario, ruta);
+
+            Assert.Equal(1, _exportador.VecesLlamado);
+            Assert.Same(usuario, _exportador.UltimoUsuario);
+            Assert.Equal(ruta, _exportador.UltimaRuta);
         }
     }
 }
